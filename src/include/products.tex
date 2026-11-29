@@ -1,15 +1,15 @@
 \begin{itemize}
-    \item \textbf{\link{https://github.com/calypr/funnel}{Funnel}} (Go) --- Distributed task-execution service implementing the GA4GH Task Execution Schema across Kubernetes, cloud, and HPC backends. \emph{Lead developer and maintainer.}
+    \item \textbf{\link{https://github.com/calypr/funnel}{Funnel}} (Go) --- Distributed task-execution service implementing the GA4GH Task Execution Schema across Kubernetes, cloud, and HPC backends. \emph{Lead developer and maintainer since 2023.}
     \begin{itemize}
         \item Replaced a 7-step manual Kubernetes install (hand-edited manifests, ConfigMaps, RBAC, Service IPs) with a published Helm chart: one \texttt{helm upgrade -{}-install}.
-        \item Designed a gRPC plugin system (HashiCorp \texttt{go-plugin}) for per-user authentication; added a PostgreSQL backend; shipped 5+ releases used by 10+ groups outside OHSU.
+        \item Led development of a gRPC plugin system (HashiCorp \texttt{go-plugin}) for per-user authentication; led the PostgreSQL backend; shipped 5+ releases used by 10+ groups outside OHSU.
     \end{itemize}
 
-    \item \textbf{\link{https://github.com/nextflow-io/nf-ga4gh}{nf-ga4gh}} (Groovy/Java) --- Nextflow plugin, published under the official \texttt{nextflow-io} organization, that runs existing pipelines on any TES backend without code changes; the main path for Nextflow users to run on Funnel and other TES servers. \emph{Author.}
+    \item \textbf{\link{https://github.com/nextflow-io/nf-ga4gh}{nf-ga4gh}} (Groovy/Java) --- Official Nextflow plugin for TES backends. \emph{Contributor and release maintainer (2026).}
 
-    \item \textbf{\link{https://github.com/calypr/py-tes}{py-tes}} (Python) --- Python SDK for the GA4GH TES API. \emph{Lead developer and maintainer.}
+    \item \textbf{\link{https://github.com/calypr/py-tes}{py-tes}} (Python) --- Python SDK for the GA4GH TES API. \emph{Maintainer}; led the 1.1 release and automated PyPI publishing.
 
-    \item \textbf{\link{https://github.com/anvilproject/drs_downloader}{DRS Downloader}} (Go) --- Parallel downloader for NIH AnVIL / Terra data identified by GA4GH DRS URIs. \emph{Contributor}; optimized data retrieval and integration with existing workflows.
+    \item \textbf{\link{https://github.com/anvilproject/drs_downloader}{DRS Downloader}} (Python) --- Parallel downloader for NIH AnVIL / Terra data identified by GA4GH DRS URIs. \emph{Contributor}; release builds, macOS signing, and CI.
 
-    \item \textbf{\link{https://github.com/FHIR-Aggregator/fhir-aggregator-client}{FHIR-Aggregator Client}} (Python) --- HL7 FHIR client for the NIH Cloud Platform Interoperability program, querying linked clinical and genomic data on Google Cloud Healthcare API. \emph{Lead developer.}
+    \item \textbf{\link{https://github.com/FHIR-Aggregator/fhir-aggregator-client}{FHIR-Aggregator Client}} (Python) --- HL7 FHIR client for the NIH Cloud Platform Interoperability program. \emph{Contributor}; automated PyPI releases and versioning, and fixed notebooks, tests, and CI.
 \end{itemize}
