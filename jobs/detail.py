@@ -6,7 +6,7 @@ def text(h): t=re.sub(r'<[^>]+>',' ',html.unescape(h or '')); return re.sub(r'\s
 boards={}
 for u in sys.argv[1:]:
     m=re.search(r'ashbyhq\.com/([\w-]+)/([0-9a-f-]{36})',u)
-    w=re.search(r'//(\w+)\.(wd\d+)\.myworkdayjobs\.com/(?:en-US/)?(\w+)/(?:details|job)/(.+)',u)
+    w=re.search(r'//(\w+)\.(wd\d+)\.myworkdayjobs\.com/(?:en-US/)?([\w-]+)/(?:details|job)/(.+)',u)
     if w:
         j=get(f'https://{w[1]}.{w[2]}.myworkdayjobs.com/wday/cxs/{w[1]}/{w[3]}/job/{w[4]}')['jobPostingInfo']; t=text(j['jobDescription'])
         loc=f"{j.get('location')} | {j.get('remoteType') or ''} | {j.get('timeType') or ''}"

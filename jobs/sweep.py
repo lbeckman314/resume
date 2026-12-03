@@ -1,4 +1,4 @@
-import json, re, sys, urllib.request, urllib.error, concurrent.futures as cf
+import json, re, sys, html, urllib.request, urllib.error, concurrent.futures as cf
 UA={'User-Agent':'Mozilla/5.0','Accept':'application/json'}
 def get(u, data=None):
     try:
@@ -15,11 +15,16 @@ jamasoftware vacasa crowdstrike smartsheet puppet perforce cloudsmith pagerduty 
 mux rippling airtable notion retool replit anyscale coreweave lambda togetherai fireworksai huggingface weightsandbiases
 render upstash turso tigerbeetle buildkite circleci harness jfrog snyk wiz lacework sysdig aquasec teleport strongdm
 schrdinger
+arcinstitute chanzuckerberginitiative truveta abridge formationbio isomorphiclabs generatebiomedicines profluent asimov
+freenome adaptive singulargenomics elementbiosciences ultimagenomics inceptive enveda latchbio absci chaidiscovery
+lilasciences newlimit altoslabs retro dotmatics pathai owkin valohealth veeva healthie zocdoc headway commure canvasmedical
 """.split()
-TITLE=re.compile(r'(platform|infrastructure|infra\b|site reliability|\bsre\b|devops|backend|back-end|distributed|cloud|kubernetes|developer (tools|infrastructure|productivity)|data engineer|bioinformatics|research software|software engineer)',re.I)
-BAD=re.compile(r'(manager|director|head of|principal|intern|new grad|frontend|front-end|ios|android|mobile|sales|account|recruit|designer|marketing|security analyst|counsel|\bvp\b|staff product|support engineer|solutions engineer|\bml\b|machine learning research)',re.I)
+TITLE=re.compile(r'(platform|infrastructure|infra\b|site reliability|\bsre\b|devops|backend|back-end|distributed|cloud|kubernetes|developer (tools|infrastructure|productivity)|data engineer|bioinformatics|research software|software engineer|scientific computing|research computing|\bhpc\b|computational|bioinformatic|pipeline|workflow|data platform|systems engineer|full.?stack|software developer|applications? (developer|engineer)|automation engineer|build engineer|release engineer|tooling|integration engineer|forward.deployed engineer|data infrastructure|research engineer)',re.I)
+BAD=re.compile(r'(manager|director|head of|principal|intern|new grad|frontend|front-end|ios|android|mobile|sales|account|recruit|designer|marketing|security analyst|counsel|\bvp\b|staff product|support engineer|solutions engineer|machine learning research|research scientist)',re.I)
 LOC=re.compile(r'(portland|oregon|\bOR\b|beaverton|hillsboro|remote)',re.I)
-NONUS=re.compile(r'(emea|europe|\buk\b|united kingdom|london|germany|berlin|canada|toronto|india|apac|brazil|mexico|spain|france|ireland|poland|netherlands|australia|japan|singapore|latam|israel|portugal)',re.I)
+# West Coast hubs Liam would relocate to for a hybrid or on-site role. Rows matched only by these are tagged [relocate].
+WEST=re.compile(r'(seattle|bellevue|redmond|kirkland|vancouver, wa|san francisco|bay area|south san francisco|oakland|berkeley|emeryville|palo alto|mountain view|sunnyvale|san jose|santa clara|san mateo|redwood city|menlo park|foster city|san carlos|cupertino)',re.I)
+NONUS=re.compile(r'(emea|europe|\buk\b|united kingdom|london|germany|berlin|canada|toronto|india|apac|brazil|mexico|spain|france|ireland|poland|netherlands|australia|japan|singapore|latam|israel|portugal|hungary|budapest|taiwan|korea|china|philippines|argentina|colombia|romania|czech|british columbia|\bBC\b)',re.I)
 def gh(s):
     d=get(f'https://boards-api.greenhouse.io/v1/boards/{s}/jobs')
     return [(s,j['title'],j['location']['name'],j['absolute_url'],j.get('updated_at','')) for j in (d or {}).get('jobs',[])]
@@ -38,25 +43,70 @@ def lever(s):
 WORKDAY=[('state-of-oregon','oregon','wd5','SOR_External_Career_Site')]
 WD_SEARCH=['information systems specialist','software','developer','programmer','cloud','devops','linux','database','data engineer','systems engineer','infrastructure','platform']
 WD_TITLE=re.compile(r'(information systems? (support )?spec|programmer|developer|software|cloud|devops|linux|database|data engineer|systems engineer|site reliability|infrastructure|platform)',re.I)
+# Research and biomedical employers on Workday with offices anywhere, so the usual location filter applies.
+WORKDAY_US=[('illumina','illumina','wd1','illumina-careers'),('thermofisher','thermofisher','wd5','ThermoFisherCareers'),
+    ('roche-genentech','roche','wd3','roche-ext'),('moderna','modernatx','wd1','M_tx'),('regeneron','regeneron','wd1','Careers'),
+    ('stjude','stjude','wd1','stjude'),('hhmi','hhmi','wd1','External')]
+WD_US_SEARCH=['software engineer','platform engineer','infrastructure','devops','cloud engineer','data engineer','bioinformatics','scientific computing','research software']
+# iCIMS career sites: (label, host, in_oregon). The search box doesn't filter, so every page is read.
+ICIMS=[('ohsu','externalcareers-ohsu',True),('fredhutch','careers-fhcrc',False)]
+def icims(c):
+    label,host,oregon=c; out=[]
+    for pr in range(60):
+        try:
+            req=urllib.request.Request(f'https://{host}.icims.com/jobs/search?ss=1&in_iframe=1&pr={pr}',headers={'User-Agent':'Mozilla/5.0'})
+            h=urllib.request.urlopen(req,timeout=30).read().decode('utf-8','replace')
+        except Exception: break
+        cards=h.split('iCIMS_JobCardItem')[1:]
+        if not cards: break
+        for card in cards:
+            m=re.search(r'href="(https://[^"]+/jobs/\d+/[^"?]+/job)[^"]*"[^>]*title="\d+ - ([^"]+)"',card)
+            if not m: continue
+            loc=re.search(r'Location</span>\s*</dt>\s*<dd[^>]*><span\s*>([^<]*)',card)
+            loc=loc.group(1).strip() if loc else ''
+            out.append((label,html.unescape(m.group(2)),('Oregon: ' if oregon else '')+loc,m.group(1),''))
+    return out
+# USAJOBS, through the search endpoint usajobs.gov's own pages use (no API key). An Oregon search also returns
+# location-negotiable and multi-site postings that include Oregon. Series: 2210 IT, 1550 computer science,
+# 0854 computer engineering, 1560 data science. Only roles open to the public at GS-13 or below (or other pay plans) are kept.
+USAJOBS_SERIES=['2210','1550','0854','1560']
+def usajobs(series):
+    out=[]
+    for page in range(1,6):
+        d=get('https://www.usajobs.gov/Search/ExecuteSearch',{'JobCategoryCode':[series],'LocationName':['Oregon'],'Page':str(page)})
+        jobs=(d or {}).get('Jobs',[])
+        for j in jobs:
+            if 'public' not in [h.get('Code') for h in j.get('HiringPath',[])]: continue
+            if j.get('JobGrade')=='GS' and (j.get('LowGrade') or '0').isdigit() and int(j['LowGrade'])>13: continue
+            if re.search(r'supervisory|program manager',j.get('Title',''),re.I): continue
+            grade=f"{j.get('JobGrade')}-{j.get('LowGrade')}/{j.get('HighGrade')}"
+            out.append(('usajobs',j['Title'],f"Oregon: {j.get('LocationDisplay','')} ({grade}; {j.get('DateDisplay','')}; {j.get('SalaryDisplay','')})",j['PositionURI'].replace(':443',''),''))
+        if not (d or {}).get('Pager',{}).get('HasNextPage'): break
+    return out
 def workday(w, q):
     label,tenant,host,site=w; out=[]
     for off in range(0,100,20):
         d=get(f'https://{tenant}.{host}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs',{'appliedFacets':{},'limit':20,'offset':off,'searchText':q})
         jobs=(d or {}).get('jobPostings',[])
-        out+=[(label,j['title'],'Oregon: '+j.get('locationsText',''),f"https://{tenant}.{host}.myworkdayjobs.com/en-US/{site}{j['externalPath']}",j.get('postedOn','')) for j in jobs]
+        pre='Oregon: ' if any(label==x[0] for x in WORKDAY) else ''
+        out+=[(label,j['title'],pre+j.get('locationsText',''),f"https://{tenant}.{host}.myworkdayjobs.com/en-US/{site}{j['externalPath']}",j.get('postedOn','')) for j in jobs]
         if len(jobs)<20: break
     return out
 rows=[]
 with cf.ThreadPoolExecutor(24) as ex:
     for r in ex.map(lambda s: gh(s)+ashby(s)+lever(s), SLUGS): rows+=r
     for r in ex.map(lambda a: workday(*a), [(w,q) for w in WORKDAY for q in WD_SEARCH]): rows+=[x for x in r if WD_TITLE.search(x[1])]
+    for r in ex.map(lambda a: workday(*a), [(w,q) for w in WORKDAY_US for q in WD_US_SEARCH]): rows+=r
+    for r in ex.map(icims, ICIMS): rows+=r
+    for r in ex.map(usajobs, USAJOBS_SERIES): rows+=r
 known=set(sys.argv[1:])
 seen=set()
 for s,t,l,u,d in sorted(rows):
     if u in seen or u in known: continue
     seen.add(u)
-    if any(s==w[0] for w in WORKDAY):
-        if not BAD.search(t): print(f'{s} | {t} | {l[:70]} | {u}')
-    elif TITLE.search(t) and not BAD.search(t) and LOC.search(l) and not (NONUS.search(l) and not re.search(r'portland|oregon|\bUS\b|united states|usa|north america|americas',l,re.I)):
-        print(f'{s} | {t} | {l[:70]} | {u}')
+    if any(s==w[0] for w in WORKDAY) or s=='usajobs' or l.startswith('Oregon: ') and any(s==c[0] for c in ICIMS):
+        if not BAD.search(t) and (s in ('state-of-oregon','usajobs') or TITLE.search(t)): print(f'{s} | {t} | {l[:70]} | {u}')
+    elif TITLE.search(t) and not BAD.search(t) and (LOC.search(l) or WEST.search(l)) and not (NONUS.search(l) and not re.search(r'portland|oregon|\bUS\b|united states|usa|north america|americas',l,re.I)):
+        tag='' if LOC.search(l) else ' [relocate]'
+        print(f'{s} | {t} | {l[:70]}{tag} | {u}')
 print('total postings scanned:',len(rows),file=sys.stderr)
