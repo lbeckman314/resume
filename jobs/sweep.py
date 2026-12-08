@@ -24,6 +24,9 @@ BAD=re.compile(r'(manager|director|head of|principal|intern|new grad|frontend|fr
 LOC=re.compile(r'(portland|oregon|\bOR\b|beaverton|hillsboro|remote)',re.I)
 # West Coast hubs Liam would relocate to for a hybrid or on-site role. Rows matched only by these are tagged [relocate].
 WEST=re.compile(r'(seattle|bellevue|redmond|kirkland|vancouver, wa|san francisco|bay area|south san francisco|oakland|berkeley|emeryville|palo alto|mountain view|sunnyvale|san jose|santa clara|san mateo|redwood city|menlo park|foster city|san carlos|cupertino)',re.I)
+# Any other US location, for hybrid or on-site roles Liam would move for. Rows matched only by this are tagged [relocate-us].
+STATES='AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY'
+USLOC=re.compile(r'(united states|\bUSA?\b|, ('+STATES+r')\b|\b(alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming)\b|new york|nyc|boston|cambridge|chicago|austin|denver|boulder|atlanta|los angeles|san diego|irvine|pittsburgh|philadelphia|raleigh|durham|research triangle|salt lake|phoenix|dallas|houston|minneapolis|madison|ann arbor|detroit|nashville|miami|baltimore|arlington|herndon|reston|columbus|st\.? louis|kansas city|indianapolis|charlotte|richmond|sacramento|las vegas|albuquerque)',re.I)
 NONUS=re.compile(r'(emea|europe|\buk\b|united kingdom|london|germany|berlin|canada|toronto|india|apac|brazil|mexico|spain|france|ireland|poland|netherlands|australia|japan|singapore|latam|israel|portugal|hungary|budapest|taiwan|korea|china|philippines|argentina|colombia|romania|czech|british columbia|\bBC\b)',re.I)
 def gh(s):
     d=get(f'https://boards-api.greenhouse.io/v1/boards/{s}/jobs')
@@ -106,7 +109,7 @@ for s,t,l,u,d in sorted(rows):
     seen.add(u)
     if any(s==w[0] for w in WORKDAY) or s=='usajobs' or l.startswith('Oregon: ') and any(s==c[0] for c in ICIMS):
         if not BAD.search(t) and (s in ('state-of-oregon','usajobs') or TITLE.search(t)): print(f'{s} | {t} | {l[:70]} | {u}')
-    elif TITLE.search(t) and not BAD.search(t) and (LOC.search(l) or WEST.search(l)) and not (NONUS.search(l) and not re.search(r'portland|oregon|\bUS\b|united states|usa|north america|americas',l,re.I)):
-        tag='' if LOC.search(l) else ' [relocate]'
+    elif TITLE.search(t) and not BAD.search(t) and (LOC.search(l) or WEST.search(l) or USLOC.search(l)) and not (NONUS.search(l) and not re.search(r'portland|oregon|\bUS\b|united states|usa|north america|americas',l,re.I)):
+        tag='' if LOC.search(l) else (' [relocate]' if WEST.search(l) else ' [relocate-us]')
         print(f'{s} | {t} | {l[:70]}{tag} | {u}')
 print('total postings scanned:',len(rows),file=sys.stderr)
