@@ -1,10 +1,19 @@
-import json, re, sys, html, urllib.request, urllib.error, concurrent.futures as cf
+import json, re, sys, html, urllib.parse, urllib.request, urllib.error, concurrent.futures as cf
 UA={'User-Agent':'Mozilla/5.0','Accept':'application/json'}
+FAILED=[]
 def get(u, data=None):
-    try:
-        req=urllib.request.Request(u, data=json.dumps(data).encode() if data else None, headers={**UA, **({'Content-Type':'application/json'} if data else {})})
-        with urllib.request.urlopen(req,timeout=30) as r: return json.loads(r.read())
-    except Exception: return None
+    import time
+    for attempt in range(4):
+        try:
+            req=urllib.request.Request(u, data=json.dumps(data).encode() if data else None, headers={**UA, **({'Content-Type':'application/json'} if data else {})})
+            with urllib.request.urlopen(req,timeout=30) as r: return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code in (429,500,502,503,504) and attempt<3: time.sleep(5*2**attempt); continue
+            if e.code!=404: FAILED.append(f'{e.code} {u}')
+            return None
+        except Exception as e:
+            if attempt<3: time.sleep(2); continue
+            FAILED.append(f'{type(e).__name__} {u}'); return None
 SLUGS = """gitlab newrelic komodohealth reddit tailscale twilio mozilla chainguard natera cloudflare datadog elastic grafanalabs
 mongodb cockroachlabs dropbox pinterest stripe figma okta coinbase databricks 10xgenomics tempus flatironhealth recursionpharmaceuticals
 insitro twistbioscience ginkgobioworks vercel netlify fastly planetscale temporaltechnologies sourcegraph astronomer prefect sentry supabase
@@ -49,7 +58,7 @@ WD_TITLE=re.compile(r'(information systems? (support )?spec|programmer|developer
 # Research and biomedical employers on Workday with offices anywhere, so the usual location filter applies.
 WORKDAY_US=[('illumina','illumina','wd1','illumina-careers'),('thermofisher','thermofisher','wd5','ThermoFisherCareers'),
     ('roche-genentech','roche','wd3','roche-ext'),('moderna','modernatx','wd1','M_tx'),('regeneron','regeneron','wd1','Careers'),
-    ('stjude','stjude','wd1','stjude'),('hhmi','hhmi','wd1','External')]
+    ('stjude','stjude','wd1','stjude'),('hhmi','hhmi','wd1','External'),('intel','intel','wd1','External'),('nike','nike','wd1','nke'),('salesforce','salesforce','wd12','External_Career_Site')]
 WD_US_SEARCH=['software engineer','platform engineer','infrastructure','devops','cloud engineer','data engineer','bioinformatics','scientific computing','research software']
 # iCIMS career sites: (label, host, in_oregon). The search box doesn't filter, so every page is read.
 ICIMS=[('ohsu','externalcareers-ohsu',True),('fredhutch','careers-fhcrc',False)]
@@ -82,6 +91,30 @@ def providence():
         place=m[1].replace('-',' ').title(); title=m[2].replace('-',' ').title()
         if re.search(r'(^|-)(portland-or|oregon-usa)$|-or$',m[1]) or re.search(r'remote',m[2]): out.append(('providence',title,('Oregon: ' if m[1].endswith('-or') or m[1]=='oregon-usa' else '')+place,u,''))
     return out
+# Amazon/AWS, through the search endpoint amazon.jobs's own pages use. Searches Oregon, then US-wide, for each query.
+AMAZON_Q=['software development engineer','devops','site reliability','cloud','data engineer','bioinformatics','solutions architect HPC']
+def amazon(q):
+    out=[]
+    for loc in ('Oregon, USA',''):
+        d=get('https://www.amazon.jobs/en/search.json?'+urllib.parse.urlencode({'base_query':q,'loc_query':loc,'country':'USA','result_limit':'100'}))
+        for j in (d or {}).get('jobs',[]):
+            l=j.get('normalized_location') or j.get('location','')
+            out.append(('amazon',j['title'],l,'https://www.amazon.jobs'+j['job_path'],j.get('posted_date','')))
+    return out
+# NEOGOV (governmentjobs.com) agencies in Oregon. The listing's XHR page returns job links whose slugs hold the title.
+NEOGOV=['portlandor','oregonmetro','portofportland','trimet','hillsboro']
+def neogov(a):
+    out=[]; seen=set()
+    for page in range(1,16):
+        try:
+            req=urllib.request.Request(f'https://www.governmentjobs.com/careers/home/index?agency={a}&page={page}',headers={'User-Agent':'Mozilla/5.0','X-Requested-With':'XMLHttpRequest'})
+            with urllib.request.urlopen(req,timeout=40) as r: h=r.read().decode('utf-8','replace')
+        except Exception as e: FAILED.append(f'{type(e).__name__} neogov {a} page {page}'); break
+        new=[m for m in re.findall(rf'/careers/{a}/jobs/(\d+)/([a-z0-9-]+)',h) if m[0] not in seen]
+        if not new: break
+        for i,sl in new:
+            seen.add(i); out.append((f'neogov-{a}',sl.replace('-',' ').title(),'Oregon: '+a,f'https://www.governmentjobs.com/careers/{a}/jobs/{i}/{sl}',''))
+    return out
 # USAJOBS, through the search endpoint usajobs.gov's own pages use (no API key). An Oregon search also returns
 # location-negotiable and multi-site postings that include Oregon. Series: 2210 IT, 1550 computer science,
 # 0854 computer engineering, 1560 data science. Only roles open to the public at GS-13 or below (or other pay plans) are kept.
@@ -99,7 +132,11 @@ def usajobs(series):
             out.append(('usajobs',j['Title'],f"Oregon: {j.get('LocationDisplay','')} ({grade}; {j.get('DateDisplay','')}; {j.get('SalaryDisplay','')})",j['PositionURI'].replace(':443',''),''))
         if not (d or {}).get('Pager',{}).get('HasNextPage'): break
     return out
+import threading
+WD_SEM=threading.Semaphore(2)
 def workday(w, q):
+    with WD_SEM: return _workday(w, q)
+def _workday(w, q):
     label,tenant,host,site=w; out=[]
     for off in range(0,100,20):
         d=get(f'https://{tenant}.{host}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs',{'appliedFacets':{},'limit':20,'offset':off,'searchText':q})
@@ -116,14 +153,19 @@ with cf.ThreadPoolExecutor(24) as ex:
     for r in ex.map(icims, ICIMS): rows+=r
     for r in ex.map(usajobs, USAJOBS_SERIES): rows+=r
     rows+=providence()
+    for r in ex.map(amazon, AMAZON_Q): rows+=r
+    for r in ex.map(neogov, NEOGOV): rows+=r
 known=set(sys.argv[1:])
 seen=set()
 for s,t,l,u,d in sorted(rows):
     if u in seen or u in known: continue
     seen.add(u)
-    if any(s==w[0] for w in WORKDAY) or s=='usajobs' or l.startswith('Oregon: ') and (s=='providence' or any(s==c[0] for c in ICIMS)):
+    if any(s==w[0] for w in WORKDAY) or s=='usajobs' or l.startswith('Oregon: ') and (s=='providence' or s.startswith('neogov-') or any(s==c[0] for c in ICIMS)):
         if not BAD.search(t) and (s in ('state-of-oregon','usajobs') or TITLE.search(t)): print(f'{s} | {t} | {l[:70]} | {u}')
     elif TITLE.search(t) and not BAD.search(t) and (LOC.search(l) or WEST.search(l) or USLOC.search(l)) and not (NONUS.search(l) and not re.search(r'portland|oregon|\bUS\b|united states|usa|north america|americas',l,re.I)):
         tag='' if LOC.search(l) else (' [relocate]' if WEST.search(l) else ' [relocate-us]')
         print(f'{s} | {t} | {l[:70]}{tag} | {u}')
 print('total postings scanned:',len(rows),file=sys.stderr)
+if FAILED:
+    print(f'WARNING: {len(FAILED)} requests failed (not 404); these sources may be incomplete:',file=sys.stderr)
+    for f in sorted(set(FAILED))[:40]: print('  ',f,file=sys.stderr)
