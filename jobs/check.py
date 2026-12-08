@@ -7,6 +7,7 @@ def get(u, data=None):
     except urllib.error.HTTPError as e: return e.code, e.read().decode('utf-8','replace')
     except Exception as e: return 0, str(e)
 ashby={}
+prov=[None]
 def check(u):
     m=re.search(r'greenhouse\.io/(\w+)/jobs/(\d+)',u)
     # company career pages that embed Greenhouse carry the job id as gh_jid; the board slug is the site's name
@@ -31,6 +32,12 @@ def check(u):
             if s2==200 and not any(r[1] in j['externalPath'] for j in json.loads(b2).get('jobPostings',[])): return 'closed(403, not in search)'
         if s!=200: return f'unknown({s})'
         return 'open' if json.loads(b).get('jobPostingInfo',{}).get('canApply',True) else 'closed(canApply=false)'
+    # providence.jobs pages are a JavaScript shell, so a posting is open when its id is in the site's job sitemap
+    m=re.search(r'providence\.jobs/.*/([0-9A-F]{32})/job',u)
+    if m:
+        if prov[0] is None:
+            s,b=get('https://providence.jobs/sitemaps/jobs_1.xml'); prov[0]=b if s==200 and '<urlset' in b else ''
+        return 'unknown' if not prov[0] else ('open' if m[1] in prov[0] else 'closed(not in sitemap)')
     m=re.search(r'amazon\.jobs/en/jobs/(\d+)',u)
     if m:
         s,b=get(u); return 'open' if s==200 and 'apply' in b.lower() and 'no longer' not in b.lower() else f'check({s})'

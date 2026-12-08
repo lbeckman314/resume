@@ -69,6 +69,19 @@ def icims(c):
             loc=loc.group(1).strip() if loc else ''
             out.append((label,html.unescape(m.group(2)),('Oregon: ' if oregon else '')+loc,m.group(1),''))
     return out
+# Providence (providence.jobs is a JavaScript shell); its job sitemap lists every posting, with location and title in the URL slug.
+def providence():
+    try:
+        req=urllib.request.Request('https://providence.jobs/sitemaps/jobs_1.xml',headers={'User-Agent':'Mozilla/5.0'})
+        with urllib.request.urlopen(req,timeout=60) as r: x=r.read().decode()
+    except Exception: return []
+    out=[]
+    for u in re.findall(r'<loc>(https://providence\.jobs/[^<]+/job/)</loc>',x):
+        m=re.match(r'https://providence\.jobs/([^/]+)/([^/]+)/',u)
+        if not m: continue
+        place=m[1].replace('-',' ').title(); title=m[2].replace('-',' ').title()
+        if re.search(r'(^|-)(portland-or|oregon-usa)$|-or$',m[1]) or re.search(r'remote',m[2]): out.append(('providence',title,('Oregon: ' if m[1].endswith('-or') or m[1]=='oregon-usa' else '')+place,u,''))
+    return out
 # USAJOBS, through the search endpoint usajobs.gov's own pages use (no API key). An Oregon search also returns
 # location-negotiable and multi-site postings that include Oregon. Series: 2210 IT, 1550 computer science,
 # 0854 computer engineering, 1560 data science. Only roles open to the public at GS-13 or below (or other pay plans) are kept.
@@ -102,12 +115,13 @@ with cf.ThreadPoolExecutor(24) as ex:
     for r in ex.map(lambda a: workday(*a), [(w,q) for w in WORKDAY_US for q in WD_US_SEARCH]): rows+=r
     for r in ex.map(icims, ICIMS): rows+=r
     for r in ex.map(usajobs, USAJOBS_SERIES): rows+=r
+    rows+=providence()
 known=set(sys.argv[1:])
 seen=set()
 for s,t,l,u,d in sorted(rows):
     if u in seen or u in known: continue
     seen.add(u)
-    if any(s==w[0] for w in WORKDAY) or s=='usajobs' or l.startswith('Oregon: ') and any(s==c[0] for c in ICIMS):
+    if any(s==w[0] for w in WORKDAY) or s=='usajobs' or l.startswith('Oregon: ') and (s=='providence' or any(s==c[0] for c in ICIMS)):
         if not BAD.search(t) and (s in ('state-of-oregon','usajobs') or TITLE.search(t)): print(f'{s} | {t} | {l[:70]} | {u}')
     elif TITLE.search(t) and not BAD.search(t) and (LOC.search(l) or WEST.search(l) or USLOC.search(l)) and not (NONUS.search(l) and not re.search(r'portland|oregon|\bUS\b|united states|usa|north america|americas',l,re.I)):
         tag='' if LOC.search(l) else (' [relocate]' if WEST.search(l) else ' [relocate-us]')

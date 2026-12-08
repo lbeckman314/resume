@@ -1,0 +1,55 @@
+%% Cover letter for Providence, Data Engineer I IS - Remote (Req 475869)
+
+\newcommand{\docfontsize}{10pt}
+\input{main.tex}
+
+\input{include/header.tex}
+{\color{my-grey-light}\rule{\linewidth}{0.5pt}}
+\bigbreak
+
+{\today}\\
+Providence Shared Services, Information Services\\
+Portland, OR
+
+\vspace*{0.6\baselineskip}
+
+Dear Providence Hiring Team,
+
+\vspace*{0.3\baselineskip}
+
+I'm applying for the Data Engineer I IS (Remote) position, Req 475869. For the past four years I've been a Research Software Engineer at OHSU's Knight Cancer Institute, where I've run the pipelines, databases, and on-call rotation behind a production research data platform. This role asks for someone to own the reliability of a data platform, automate and monitor pipelines, find the root cause when they fail, and document the fix. That is the part of my work I enjoy most, and I'd like to do it for the clinical and operational data that supports Providence's caregivers. I live in Portland, hold a B.S. in Computer Science from Oregon State University and a B.S. in Biology from the University of Oregon, and I'm glad to work remotely from the Portland service area.
+
+\paragraph{\textbf{\scshape How My Experience Fits}}\
+
+\vspace*{0.3\baselineskip}
+
+\begin{itemize}[itemsep=0pt, topsep=1pt]
+
+\item \textbf{Running production data pipelines.} As lead developer of Funnel, a Go service that runs genomic analysis tasks across Kubernetes, AWS, and HPC, I've kept a system processing about 40 TB of data in production, with more than ten outside groups relying on it, and I'm the primary on-call owner.
+
+\item \textbf{Monitoring, incidents, and reliability.} I added the monitoring, alerting, and status dashboards for our production services and maintained 99.9\% uptime, and I write up and fix failures with the researchers who depend on them.
+
+\item \textbf{SQL, Python, and shell on Linux.} I work in Python and Bash daily, and I led the PostgreSQL backend for Funnel. I also built the Postgres and Elasticsearch backup, restore, and migration procedures for our data commons.
+
+\item \textbf{CI/CD and source control for deployments.} I built the CI/CD pipelines and automated provisioning (GitHub Actions, Helm, Terraform) that cut our deploy time by 30\%, and I keep releases tied to reviewed pull requests.
+
+\item \textbf{Cloud and access control.} I've run the same platform on AWS, Azure, and OpenStack, and I developed a gRPC plugin so the Funnel server never stores user credentials.
+
+\item \textbf{Healthcare and API integrations.} I contributed to a HL7 FHIR client for the NIH Cloud Platform Interoperability program, and I maintain Python and TypeScript API clients. I'm used to working with sensitive biomedical data and with the documentation and audit needs that come with it.
+
+\end{itemize}
+
+\vspace*{0.3\baselineskip}
+
+I should be clear about where I'd be learning. I haven't used Snowflake, Ctrl-M, or Azure Data Factory in production, and my data warehouse experience is in PostgreSQL rather than a cloud warehouse. I've picked up new platforms quickly in every role I've held: Kubernetes, Helm, and three cloud providers at OHSU, and a new Java codebase at Reactome. I'd bring the same approach to Snowflake and your scheduling and ingestion tools, and I'd be glad to start with the operational side of the platform.
+
+Thank you for your time and consideration. I'd welcome the chance to talk about how I can help keep Providence's data platform reliable.
+
+Best,\\
+
+Liam Beckman
+
+\vfill \myBreak{}
+\input{include/footer.tex}
+
+\end{document}
