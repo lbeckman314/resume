@@ -9,13 +9,13 @@
 \begin{itemize}
     \item Worked directly with research groups and GA4GH standards partners to turn researcher needs into platform requirements and delivery plans.
     \item Led design and code review on a 3-person engineering team and mentored 2 junior developers on Go, Kubernetes, and GA4GH standards.
-    \item Lead developer of Funnel since 2023: owned the architecture, roadmap, and release process, shipping 5+ releases and setting the direction for its storage, compute, and database backends.
+    \item Shipped 5+ Funnel releases as lead developer since 2023, owning its architecture, roadmap, and release process and the direction of its storage, compute, and database backends.
 \end{itemize}
 
 \myGroup{Distributed Systems \& Workflow Orchestration}
 
 \begin{itemize}
-    \item Developed and maintained Funnel (500+ commits since 2023), an existing Go service that runs genomic tasks across Kubernetes, cloud, and HPC through the GA4GH Task Execution API; processed \textasciitilde40 TB of genomic data in production, with 10+ outside groups adopting it. Replaced its manual Kubernetes install with a published Helm chart and led its PostgreSQL backend.
+    \item Developed and maintained Funnel (500+ commits since 2023), an existing Go service that runs genomic tasks across Kubernetes, cloud, and HPC through the GA4GH Task Execution API; processed \textasciitilde40 TB of genomic data in production, with 10+ outside groups adopting it. Led its PostgreSQL backend.
     \item Updated and released \texttt{nf-ga4gh}, the official Nextflow plugin for running pipelines on TES v1.1 backends: added Nextflow 25.10 support and end-to-end tests, and developed DRS input/output support.
     \item Partnered with CTDS (University of Chicago) on Gen3-Workflow, developing Funnel's execution support: shared S3-backed task volumes across nodes (AWS S3 CSI driver) and a gRPC plugin prototype (primary author) that fetches user credentials so the server never stores tokens.
 \end{itemize}
